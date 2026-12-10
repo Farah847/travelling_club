@@ -1,5 +1,9 @@
 from datetime import date
 from pydantic import BaseModel, ConfigDict
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ---------- Members ----------
@@ -45,3 +49,23 @@ class MemberStatus(BaseModel):
     name: str
     year: int
     status: str  # Active ya Expired
+
+    # ---------- Login / Users ----------
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+
+class UserCreate(BaseModel):
+    username: str
+    password: str = Field(min_length=6, max_length=72)
+    role: Literal["Admin", "Member"] = "Member"
+    member_id: int | None = None
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    role: str
+    member_id: int | None = None
+    model_config = ConfigDict(from_attributes=True)

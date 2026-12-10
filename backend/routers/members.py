@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from database import get_db
+from dependencies import check_self_or_admin, get_current_user, require_admin
 
 router = APIRouter(prefix="/members", tags=["Members"])
 
@@ -17,7 +18,7 @@ def get_member_or_404(member_id: int, db: Session):
     return member
 
 
-@router.get("", response_model=list[schemas.MemberOut])
+@router.get("", response_model=list[schemas.MemberOut], dependencies=[Depends(require_admin)])
 def get_members(search: str | None = None, db: Session = Depends(get_db)):
     query = db.query(models.Member)
     if search:
@@ -33,11 +34,17 @@ def get_members(search: str | None = None, db: Session = Depends(get_db)):
 
 
 @router.get("/{member_id}", response_model=schemas.MemberOut)
-def get_member(member_id: int, db: Session = Depends(get_db)):
+def get_member(
+    member_id: int,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    check_self_or_admin(user, member_id)
     return get_member_or_404(member_id, db)
 
 
-@router.post("", response_model=schemas.MemberOut, status_code=201)
+@router.post("", response_model=schemas.MemberOut, status_code=201,
+             dependencies=[Depends(require_admin)])
 def create_member(member: schemas.MemberCreate, db: Session = Depends(get_db)):
     new_member = models.Member(**member.model_dump())
     db.add(new_member)
@@ -50,7 +57,8 @@ def create_member(member: schemas.MemberCreate, db: Session = Depends(get_db)):
     return new_member
 
 
-@router.put("/{member_id}", response_model=schemas.MemberOut)
+@router.put("/{member_id}", response_model=schemas.MemberOut,
+            dependencies=[Depends(require_admin)])
 def update_member(member_id: int, data: schemas.MemberUpdate, db: Session = Depends(get_db)):
     member = get_member_or_404(member_id, db)
     changes = data.model_dump(exclude_unset=True)
@@ -70,7 +78,7 @@ def update_member(member_id: int, data: schemas.MemberUpdate, db: Session = Depe
     return member
 
 
-@router.delete("/{member_id}", status_code=204)
+@router.delete("/{member_id}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_member(member_id: int, db: Session = Depends(get_db)):
     member = get_member_or_404(member_id, db)
     try:
